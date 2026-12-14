@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { seedNewUser } from "@/lib/seed";
 import type { Profile } from "@/lib/types";
 
 const NAV = [
@@ -32,8 +33,22 @@ export function useProfile(): { profile: Profile | null; loading: boolean } {
         .select("*")
         .eq("id", data.user.id)
         .single();
+      let profileRow = (row as Profile) ?? null;
+      if (!profileRow) {
+        // Safety net for accounts created before the database trigger
+        // existed: seed the profile now that a session exists, so
+        // row-level security allows the insert.
+        const meta = data.user.user_metadata as { business_name?: string } | null;
+        await seedNewUser(data.user.id, meta?.business_name ?? "");
+        const { data: retry } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", data.user.id)
+          .single();
+        profileRow = (retry as Profile) ?? null;
+      }
       if (alive) {
-        setProfile((row as Profile) ?? null);
+        setProfile(profileRow);
         setLoading(false);
       }
     });

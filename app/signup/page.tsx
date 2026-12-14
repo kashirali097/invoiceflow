@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { seedNewUser } from "@/lib/seed";
 import { Button, Card, ErrorBox, Field, Input, NoticeBox } from "@/components/ui";
 
 export default function SignupPage() {
@@ -35,14 +34,11 @@ export default function SignupPage() {
       setError(signUpError.message);
       return;
     }
-    if (data.user) {
-      const seedError = await seedNewUser(data.user.id, businessName);
-      if (seedError) {
-        setBusy(false);
-        setError(`Account created, but setup failed: ${seedError}`);
-        return;
-      }
-    }
+    // The profile, templates and reminder settings are created by a database
+    // trigger on signup (see supabase/migrations/002_profile_trigger.sql),
+    // so there is nothing to seed here — with email confirmation on, there
+    // is no session yet at this point and a browser-side insert would be
+    // blocked by row-level security.
     setBusy(false);
     if (data.session) {
       router.replace("/app");
