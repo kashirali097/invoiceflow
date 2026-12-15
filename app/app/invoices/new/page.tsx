@@ -106,9 +106,43 @@ export default function NewInvoicePage() {
       }
     }
 
+    // Link the invoice to a customer record: reuse the picked customer, or
+    // create one from the typed name/email (reusing an existing record with
+    // the same email so the Customers list stays clean). Without this, a
+    // typed-in customer never appeared in Customers.
+    let linkedCustomerId: string | null = customerId || null;
+    if (!linkedCustomerId) {
+      const { data: existing } = await supabase
+        .from("customers")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("email", customerEmail.trim())
+        .limit(1)
+        .maybeSingle();
+      if (existing) {
+        linkedCustomerId = (existing as { id: string }).id;
+      } else {
+        const { data: created, error: custError } = await supabase
+          .from("customers")
+          .insert({
+            user_id: user.id,
+            name: customerName.trim(),
+            email: customerEmail.trim(),
+          })
+          .select("id")
+          .single();
+        if (custError) {
+          setBusy(false);
+          setError(custError.message);
+          return;
+        }
+        linkedCustomerId = (created as { id: string }).id;
+      }
+    }
+
     const { error: insertError } = await supabase.from("invoices").insert({
       user_id: user.id,
-      customer_id: customerId || null,
+      customer_id: linkedCustomerId,
       customer_name: customerName.trim(),
       customer_email: customerEmail.trim(),
       number: number.trim(),
